@@ -1,8 +1,8 @@
 # Breltz Returns Intelligence
 
-A returns analytics dashboard for a D2C bag brand: why bags come back, which Meta ads still pay once returns are deducted, what a return actually costs, and who is fixing what.
+A returns analytics dashboard for a D2C bag brand: why bags come back, which ads still pay once returns are deducted, what a return actually costs, and who is fixing what.
 
-Built as the prototype for the Hawky.ai PM / FDE assignment. All data is synthetic and generated in the browser — there is no backend, no database and no API key.
+Built as a prototype for a product assignment. All data is synthetic and generated in the browser — no backend, no database, no API keys.
 
 ```bash
 npm install && npm run dev    # http://localhost:5173
@@ -12,64 +12,77 @@ npm install && npm run dev    # http://localhost:5173
 
 ## The problem
 
-Breltz Bags sells backpacks across its own website, Amazon and Myntra, at roughly ₹38 cr a year. Returns run at about 20% — well above the 12% the business is planning around — and at a 9% margin, a return does not just lose the sale, it costs money to take back.
+A ₹38 cr backpack brand selling across its own website, Amazon and Myntra. Revenue grew 40% last year. Contribution margin fell from 22% to 9%. Returns run around 20% against a 12% target, and at that margin a return does not just lose the sale — it costs money to take back.
 
-The brand could see **that** returns were high. It could not see **why**, or **where to start**. Four problems sat underneath that:
+Four teams each had an explanation, and each was looking at a different stage of the same journey:
 
-**1. The reason codes lie.** The returns sheet says "size issue" because that is the first option in the dropdown. The support ticket, written in the customer's own words, says the 15.6" laptop sleeve does not fit a 15.6" laptop. Nobody had put those two sources side by side, so the fix kept getting scoped as a sizing-chart problem.
+- **Growth** optimises on the ad platform's reported ROAS, which counts a purchase the day it happens and never hears about the refund.
+- **Ops** suspected a manufacturing defect, until QC showed **75–80% of returns come back unused, grade A**. Nothing is breaking.
+- **CX** reads the complaints — laptop fit, size, colour — but they sit in support tickets, disconnected from the return records.
+- **The CEO** sees the P&L and cannot reconcile it with a 3.2x ROAS dashboard.
 
-**2. Ad performance is measured before returns.** Meta reports ROAS on orders placed. An ad that drives 3.4x with a 35% return rate is worse than an ad that drives 2.1x with an 8% return rate, but the ads manager will never say so. Budget follows the number Meta shows, which is the wrong number.
+So the real problem is not "returns are high". It is:
 
-**3. The cost of a return is unknown.** Pickup, QC, forward shipping on the replacement, and the write-down on anything that comes back unsellable — these sit in four different places, so the per-return cost is never quoted in a decision.
+> **The brand cannot connect what it promises before a purchase, what it sells, what comes back, and what that costs.** Promise, purchase, outcome and cost live in four systems that do not join, so nobody can say which products, channels or ads actually drive returns — and every meeting runs on gut feel.
 
-**4. The data does not join.** Shopify has the order, the returns sheet has the return, Meta has the spend, Freshdesk has the complaint. Only about 40% of orders can be tied back to an ad at all. Any honest view has to state that coverage rather than quietly average over it.
+That framing is what the product is built against.
 
-The dashboard exists to answer one question per screen, with the caveat attached to the number rather than buried in a footnote.
+## How I approached it
 
-## Who it is for
+**1. Treated the symptoms as one problem, not four.** The obvious move is a dashboard per stakeholder. That rebuilds the fragmentation that caused this. One product, one data model, one set of filters — each tab answering a different team's question off the same numbers.
 
-| Tab | The question it answers | Primary user |
-| --- | --- | --- |
-| **Overview** | Are returns improving, and what do we fix first? | Founder / CEO |
-| **Returns** | Why do bags actually come back? | CX lead |
-| **Ads** | Which ads still pay after returns? | Growth |
-| **Operations** | Where is returned stock, and what does a return cost? | Ops |
-| **Actions** | Who is fixing what, by when, from what baseline? | All |
-| **Data** | Can I trust this number? | All |
+**2. Found the join key first.** The returns sheet and the order system share an order ID. That single key is what makes an ad traceable to a refund. Everything else in the design follows from what that join can and cannot support.
 
-The header filters — period, channel, bag — apply across every tab. Typing an order ID (e.g. `BR-201977`) traces one order end to end: the ad that sourced it, the order, the return, the support ticket, the QC grade and the refund.
+**3. Let the data decide the headline.** The grade-A finding is the one that reframes everything: if returns come back unused, this is an expectations problem, not a quality problem — which points at listings and ad creative, not the factory.
 
-## How the metrics are defined
+**4. Designed for the next action, not the number.** The brief was explicit: *"I don't want another dashboard that just shows us numbers we already have."* So every screen ends in something to do, and the Actions tab carries a baseline drawn from the data and a target.
 
-The definitions matter more than the chart types, because most of the disagreement in a returns conversation is really a disagreement about the denominator.
+## Why the dashboard is built this way
+
+The design decisions are where most of the product thinking sits.
+
+**One question per screen, named on the tab.** Overview answers "are returns improving and what do we fix first?"; Ads answers "which ads still pay after returns?" A screen that answers two questions answers neither for the person who opened it.
+
+**RTO is separated from customer returns, everywhere.** The CEO's own 30% figure includes refused-on-delivery COD orders. But a parcel the customer never opened is a delivery problem; a bag sent back after use is a product problem. They need different fixes, so merging them hides both. The target the business actually set — below 12% — applies to customer-initiated returns only, so that is what the Overview tracks.
+
+**Return rate counts only orders 21+ days old.** A return takes time to come back. Counting last week's orders in the denominator flatters the number. Recent orders are excluded until their return window has passed.
+
+**Reported ROAS sits *next to* ROAS-after-returns, not instead of it.** This was the most important call. The platform's number is not wrong — it correctly measures attributed purchase value over spend. It just does not know about refunds. Replacing it would tell Growth their reporting is broken and start an argument; showing both side by side makes the gap itself the insight, and keeps it a shared problem rather than someone's fault.
+
+**Attribution coverage is displayed, never averaged over.** Only ~40% of orders carry a usable source. Ad metrics are computed on matched orders only, and the match rate is shown beside them. A confident creative-level number drawn from 40% coverage is worse than an honest one.
+
+**Cost inputs are sliders, not constants.** Pickup, QC and shipping costs are arguable. Making them adjustable turns "that's not what a return costs us" from an objection into an input, and the assumptions stay visible instead of being buried in a formula.
+
+**Every metric has a stated denominator.** Most disagreement in a returns conversation is really a disagreement about what is being divided by what. The Data tab publishes the dictionary inside the product, so a viewer can check a number without reading this file.
+
+### What I deliberately left out
+
+Scope discipline matters more than feature count here:
+
+- **No predictive return scoring.** Not enough labelled data to make it honest.
+- **No automatic ad pausing.** The attribution is not clean enough to act on unsupervised.
+- **No AI root-cause claims.** Classifying free-text complaints into categories is useful and doable; asserting causation from it is not.
+
+## Metric definitions
 
 | Metric | Definition | Why this way |
 | --- | --- | --- |
-| **Customer return rate** | Returns ÷ delivered orders at least **21 days old**, RTO excluded | A return takes time to come back. Counting last week's orders in the denominator makes the rate look better than it is. 21 days is the maturity window (`MATURE_DAYS`). |
-| **RTO** | Refused-on-delivery COD orders, tracked separately | An RTO never reached the customer. Mixing it into the return rate conflates a delivery problem with a product problem. |
-| **ROAS after returns** | Meta ROAS × (1 − returned value ÷ matched order value) | What the ad earned after the refunds it caused. |
-| **Net ROAS** | As above, minus return handling cost | What it earned after it cost money to take the goods back. |
-| **Attribution coverage** | Share of orders with a traceable source — about 40% | Ad metrics are computed on **matched orders only** and the match rate is shown next to them, never hidden. |
-| **Cost per return** | Pickup + QC + forward shipping + write-down | Write-down applies at grade C; the three cost inputs are adjustable on the Operations tab so the assumptions are visible and arguable. |
+| **Customer return rate** | Returns ÷ delivered orders 21+ days old, RTO excluded | Immature orders flatter the rate |
+| **RTO** | Refused-on-delivery COD orders, tracked separately | A delivery failure is not a product return |
+| **ROAS after returns** | Platform ROAS × (1 − returned value ÷ matched order value) | What the ad earned after the refunds it caused |
+| **Net ROAS** | As above, minus return handling cost | What it earned after the cost of taking goods back |
+| **Attribution coverage** | Share of orders with a traceable source (~40%) | Stated next to every ad metric, never hidden |
+| **Cost per return** | Pickup + QC + forward shipping + write-down | Write-down applies at grade C; inputs adjustable |
 
-Every number is computed in `src/data/store.ts`. The **Data** tab states the join, the source coverage and a metric dictionary in the product itself, so a viewer does not have to read this file to know what they are looking at.
+All calculations live in `src/data/store.ts`, so two tabs cannot disagree about the same number.
 
 ## The data
 
-`src/data/generate.ts` builds roughly **160,000 synthetic orders** (Dec 2025 → 26 Nov 2026) from a fixed seed, so every run produces identical figures. It is calibrated to the assignment's scenario parameters:
+`src/data/generate.ts` builds ~160,000 synthetic orders (Dec 2025 → 26 Nov 2026) from a fixed seed, so every run produces identical figures. Calibrated to the scenario's stated parameters: ~₹38 cr revenue, website returns 21–22%, Amazon 13–14%, Myntra ~31%, COD 35% with 17–18% RTO, ~40% attribution coverage, 75–80% of Commuter returns unused, ~₹28 L/month ad spend.
 
-- ~₹38 cr revenue
-- Website returns 21–22%, Amazon 13–14%, Myntra ~31%
-- COD 35% of website orders, 17–18% of those RTO
-- ~40% of orders traceable to a source
-- 75–80% of Commuter 28L returns come back unused
-- ~₹28 L/month Meta spend
+**This is generated data, not a real brand's.** Nothing here was measured. The figures are scenario inputs, labelled as synthetic in the footer and on the Data tab.
 
-**This is generated data, not a real brand's data.** It exists to make the analysis demonstrable. Nothing here was measured; the figures are scenario inputs, and the dashboard labels them as synthetic in the footer and on the Data tab.
-
-### Going live
-
-`generate()` is the only thing that would be replaced. A loader mapping Shopify orders, the returns sheet, Meta ads and Freshdesk exports into the same types — joined on the Shopify order ID — drops into the same interface and the rest of the app is unchanged.
+To go live, `generate()` is the only module that changes: a loader mapping real order, returns, ads and support exports into the same types, joined on order ID, drops into the same interface.
 
 ## Architecture
 
@@ -77,46 +90,33 @@ Every number is computed in `src/data/store.ts`. The **Data** tab states the joi
 src/
 ├── data/
 │   ├── generate.ts     Seeded synthetic dataset (swap this to go live)
-│   └── store.ts        Every calculation; the single source of truth for metrics
-├── components/
-│   ├── Hero.tsx        Header: greeting, headline chips, tabs, filters, order search, account
-│   ├── Overlays.tsx    Order journey drawer, how-to-use guide
-│   └── ui.tsx          Shared primitives: cards, stats, legends
+│   └── store.ts        Every calculation; single source of truth for metrics
+├── components/         Header, overlays, shared primitives
 ├── pages/              One file per tab
-└── index.css           Design tokens and all styling
+└── index.css           Design tokens and styling
 ```
 
-Deliberate choices:
+- **No backend.** The dataset builds after first paint, so the hero renders instantly rather than blocking on 160k rows.
+- **Tokens, not hex values.** Colours, spacing and radii are CSS custom properties. Palette checked for colour-blind separation; series never rely on hue alone.
+- **Six states per screen.** Empty, loading, partial, ideal, dense and error — the skeleton on first load is the state most people see first.
 
-- **No backend.** The dataset builds in a web worker-free `setTimeout` after first paint, so the hero renders instantly and the ~160k rows do not block the first screen.
-- **All metrics in one class.** `Store` is the only place a rate is computed, so two tabs cannot disagree about the same number.
-- **Tokens, not hex values.** Colours, spacing and radii are CSS custom properties in `:root`. The palette was checked for colour-blind separation; series are distinguished by more than hue.
-- **Six states per screen.** Empty, loading, partial, ideal, dense and error are handled rather than assumed — the skeleton on first load is the one most people see first.
-
-## Stack
-
-React 19 · TypeScript · Vite · Recharts · Motion · Lucide · Inter
+React 19 · TypeScript · Vite · Recharts · Motion · Lucide
 
 ## Commands
 
 ```bash
-npm install
 npm run dev        # dev server with hot reload
 npm run build      # typecheck, then static site into dist/
-npm run preview    # serve the production build locally
+npm run preview    # serve the production build
 npm run lint       # oxlint
 ```
 
-## Deploy
-
-Import the repo in Vercel and keep the defaults — framework Vite, build `npm run build`, output `dist`. `vercel.json` is included. There are no environment variables to set.
+Deploys to Vercel with the defaults — framework Vite, output `dist`, no environment variables. `vercel.json` is included.
 
 ## Known limitations
 
-Stated plainly, because a dashboard that hides its gaps is worse than one that admits them:
-
 - Clicking a heatmap cell filters by bag and channel, but **not** by colour.
 - Some axis labels crowd on the bubble chart at tablet widths.
-- The latest-returns table skews to "Pickup pending" — those are genuinely the newest returns, but it reads as though nothing progresses.
-- **No real user research has been done.** The personas behind the tab design are inferred from the assignment brief, not interviewed. Nothing in this repo should be read as a research finding.
-- Responsive behaviour was verified at seven widths in a desktop browser. It has not been tested on a physical phone.
+- The latest-returns table skews to "Pickup pending" — genuinely the newest returns, but it reads as though nothing progresses.
+- **No user research was done.** The personas behind the tab design are inferred from the brief, not interviewed. Nothing here is a research finding.
+- Responsive behaviour was verified at seven widths in a browser, never on a physical device.
