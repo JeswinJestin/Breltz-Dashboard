@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import type { LabelProps } from 'recharts'
 import { CartesianGrid, Cell, LabelList, ReferenceArea, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts'
 import { AlertTriangle, CheckCircle2, Coins, Crosshair, Link2, Megaphone, ScanEye, TrendingDown } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -89,7 +90,14 @@ export default function Ads({ store, f, costs }: { store: Store; f: Filters; cos
                 <Tooltip cursor={false} content={({ active, payload }) => active && payload?.length ? (() => { const p = payload[0].payload as { n: string; x: number; y: number; z: number }; return <div className="tip"><div className="tip-t">{p.n}</div><div className="tip-r"><span>Return rate</span><b>{pct(p.x, 0)}</b></div><div className="tip-r"><span>Meta ROAS</span><b>{p.y.toFixed(1)}x</b></div><div className="tip-r"><span>Spend</span><b>{inr(p.z)}</b></div></div> })() : null} />
                 <Scatter isAnimationActive={false} data={rows.map(a => ({ n: a.cr.short, x: a.rr, y: a.roas, z: a.spend, t: a.flag[0] }))}>
                   {rows.map(a => <Cell key={a.cr.id} fill={a.flag[0] === 'bad' ? C.coral : a.flag[0] === 'warn' ? C.purple : C.lime} fillOpacity={0.85} stroke="#fff" strokeWidth={2} />)}
-                  <LabelList dataKey="n" position="top" offset={10} style={{ fontSize: 11, fill: '#3d434b' }} />
+                  {/* Recharts sizes a default label to the bubble's own width (~20px), so a
+                      two-word name wraps into stacked lines that collide with the bubble and its
+                      neighbours. Draw it as one unconstrained line instead. */}
+                  <LabelList dataKey="n" content={(p: LabelProps) => {
+                    const x = Number(p.x), y = Number(p.y), w = Number(p.width ?? 0)
+                    if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+                    return <text className="bub-label" x={x + (Number.isFinite(w) ? w : 0) / 2} y={y - 7} textAnchor="middle">{String(p.value ?? '')}</text>
+                  }} />
                 </Scatter>
               </ScatterChart>
             </ResponsiveContainer>
