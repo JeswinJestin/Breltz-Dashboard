@@ -172,6 +172,11 @@ button { cursor: pointer; }
 .pin-label { margin-top: 4px; display: flex; align-items: center; gap: 6px; background: #fff; border-radius: var(--r-pill); padding: 5px 6px 5px 11px; box-shadow: 0 4px 14px rgba(16, 24, 40, 0.12); font-size: 13px; font-weight: 600; white-space: nowrap; border: 1px solid var(--line); }
 
 /* Chart tooltip pill */
+/* The tooltip must never sit under the cursor: if it captures the pointer, the
+   chart fires mouseleave, the tooltip hides, the pointer is back over the chart,
+   and the two states oscillate — which reads as flicker. */
+.recharts-tooltip-wrapper, .recharts-tooltip-cursor, .tip { pointer-events: none; }
+.recharts-wrapper, .recharts-surface { overflow: visible; }
 .tip { background: #fff; border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12); border-radius: 12px; padding: 8px 11px; font-size: 12.5px; min-width: 120px; }
 .tip-t { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
 .tip-r { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
