@@ -24,9 +24,21 @@ export default function Overview({ store, f, costs, go, setFilters, openOrder }:
   }, [store])
   const ads = useMemo(() => store.creatives(f, costs), [store, f, costs])
   const heat = useMemo(() => store.heat(f), [store, f])
-  const latest = useMemo(() => store.latestReturns(f, 60), [store, f])
   const [rf, setRf] = useState<'all' | Reason>('all')
-  const rows = latest.filter(r => rf === 'all' || r.reason === rf).slice(0, 8)
+  const [sf, setSf] = useState<string>('all')
+  /** Newest first is the truthful order for "latest", but new returns are all at the
+      first stage, so the table alone looks like nothing ever moves. The stage mix
+      below shows the whole pipeline, and the stage filter reaches the settled ones. */
+  const STAGES = ['Pickup pending', 'Reverse transit', 'QC pending', 'QC complete', 'Resolved'] as const
+  const stageMix = useMemo(() => {
+    const n: Record<string, number> = {}
+    for (const r of store.returnsFor(f)) n[r.stage] = (n[r.stage] ?? 0) + 1   // one pass, not one per stage
+    return STAGES.map(st => ({ k: st, v: n[st] ?? 0 })).filter(x => x.v > 0)
+  }, [store, f])
+  const latest = useMemo(
+    () => store.latestReturns(f, 60, r => (rf === 'all' || r.reason === rf) && (sf === 'all' || r.stage === sf)),
+    [store, f, rf, sf])
+  const rows = latest.slice(0, 8)
 
   const monthsBars = useMemo(() => {
     const s = store.monthly(o => f.product === 'All' || o.items[0].sku === f.product, f.channel)
@@ -46,7 +58,7 @@ export default function Overview({ store, f, costs, go, setFilters, openOrder }:
     { k: 'Lost forward shipping', v: ov.cost.fwd, c: C.lime }, { k: 'QC + repack', v: ov.cost.qc, c: C.grey },
   ]
   const issues = useMemo(() => {
-    const L = store.scoped({ ...f, channel: 'All', product: 'All' })
+    const L = store.scoped({ ...f, channel: 'All', product: 'All', colour: 'All' })
     const c2 = store.rate(L, o => o.creative === 'C2'), c4 = store.rate(L, o => o.creative === 'C4')
     const my = store.rate(L, o => o.channel === 'Myntra' && o.items[0].sku === 'COM'), am = store.rate(L, o => o.channel === 'Amazon' && o.items[0].sku === 'COM')
     const col = store.rate(L, o => o.channel === 'Website' && o.items[0].sku === 'COM' && o.items[0].colour !== 'Black'), blk = store.rate(L, o => o.channel === 'Website' && o.items[0].sku === 'COM' && o.items[0].colour === 'Black')
@@ -54,15 +66,15 @@ export default function Overview({ store, f, costs, go, setFilters, openOrder }:
       { ic: <Megaphone size={17} />, tone: C.coral, bg: '#fcebe7', t: '16" claim on a 15.6" bag', s: `vs ${pct(c4.rate, 0)} studio ad`, v: pct(c2.rate, 0), tab: 'ads' as Tab },
       { ic: <Tag size={17} />, tone: C.coral, bg: '#fcebe7', t: 'Myntra shows the old bag', s: `vs ${pct(am.rate, 0)} on Amazon`, v: pct(my.rate, 0), tab: 'ads' as Tab },
       { ic: <Zap size={17} />, tone: C.amber, bg: '#fbf2df', t: 'Sage & Rose colour gap', s: `vs ${pct(blk.rate, 0)} Black`, v: pct(col.rate, 0), tab: 'returns' as Tab },
-      { ic: <Truck size={17} />, tone: C.purple, bg: '#efebff', t: 'Commuter stock in returns', s: 'units not sellable today', v: int(store.pipeline({ ...f, channel: 'All', product: 'All' }, costs).commuter), tab: 'operations' as Tab },
+      { ic: <Truck size={17} />, tone: C.purple, bg: '#efebff', t: 'Commuter stock in returns', s: 'units not sellable today', v: int(store.pipeline({ ...f, channel: 'All', product: 'All', colour: 'All' }, costs).commuter), tab: 'operations' as Tab },
     ]
   }, [store, f, costs])
 
   const exportCsv = () => {
     const head = 'return_id,order_id,date,product,colour,channel,ticket_reason,dropdown,stage,grade,refund_inr'
-    const body = latest.filter(r => rf === 'all' || r.reason === rf).map(r => [r.id, r.order, new Date(r.initiated).toISOString().slice(0, 10), PRODUCTS[r.sku].name, r.colour, r.channel, `"${r.cls ?? 'Not stated'}"`, `"${r.dropdown}"`, r.stage, r.grade ?? '', r.price].join(','))
+    const body = latest.map(r => [r.id, r.order, new Date(r.initiated).toISOString().slice(0, 10), PRODUCTS[r.sku].name, r.colour, r.channel, `"${r.cls ?? 'Not stated'}"`, `"${r.dropdown}"`, r.stage, r.grade ?? '', r.price].join(','))
     const blob = new Blob([[head, ...body].join('\n')], { type: 'text/csv' })
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `breltz-returns-${rf}-${f.period}d.csv`; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `breltz-returns-${rf}-${sf === 'all' ? 'all' : sf.replace(/ /g, '-').toLowerCase()}-${f.period}d.csv`; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
   return (
@@ -157,7 +169,7 @@ export default function Overview({ store, f, costs, go, setFilters, openOrder }:
                 <span className="l"><i className="sw" style={{ background: h.colour === 'Sage Green' ? '#9caf88' : h.colour === 'Dusty Rose' ? '#d6a1a0' : h.sku === 'COM' ? '#22262b' : '#c3c8cf' }} />{h.label}</span>
                 {h.cells.map((v, i) => (
                   <button key={i} className="c num" style={heatBg(v)} title={v == null ? 'Too few orders' : pct(v)}
-                    onClick={() => { setFilters({ ...f, product: h.sku, channel: (['Website', 'Amazon', 'Myntra'] as const)[i] }); go('returns') }}>
+                    onClick={() => { setFilters({ ...f, product: h.sku, colour: h.colour ?? 'All', channel: (['Website', 'Amazon', 'Myntra'] as const)[i] }); go('returns') }}>
                     {v == null ? '–' : pct(v, 0)}
                   </button>
                 ))}
@@ -222,8 +234,21 @@ export default function Overview({ store, f, costs, go, setFilters, openOrder }:
               <option value="all">All reasons</option>{Object.entries(REASON_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
+          <label className="btn" style={{ paddingRight: 8 }}>
+            <select value={sf} onChange={e => setSf(e.target.value)} style={{ border: 0, background: 'none', outline: 0 }} aria-label="Filter by stage">
+              <option value="all">All stages</option>{STAGES.map(st => <option key={st} value={st}>{st}</option>)}
+            </select>
+          </label>
           <button className="btn dark" onClick={exportCsv}><Download size={14} />Export CSV</button>
         </div>} delay={0.16}>
+        <div className="stage-mix" aria-label="Where these returns are in the pipeline">
+          {stageMix.map(st => (
+            <button key={st.k} className={'stage-pip' + (sf === st.k ? ' on' : '')} onClick={() => setSf(sf === st.k ? 'all' : st.k)}
+              aria-pressed={sf === st.k} title={`${st.v} at ${st.k}`}>
+              <b className="num">{int(st.v)}</b><span>{st.k}</span>
+            </button>
+          ))}
+        </div>
         <div className="tbl-wrap">
           <table className="tbl stack">
             <thead><tr><th>Order</th><th>Bag</th><th>Channel</th><th>Reason</th><th>Stage</th><th>Date</th><th className="n">Refund</th></tr></thead>

@@ -2,7 +2,7 @@ import { generate, PRODUCTS, REASON_LABEL } from './generate'
 import type { Channel, Creative, Dataset, Order, Ret, Sku, Ticket } from './generate'
 
 export type Period = 90 | 180 | 365
-export interface Filters { period: Period; channel: 'All' | Channel; product: 'All' | Sku }
+export interface Filters { period: Period; channel: 'All' | Channel; product: 'All' | Sku; colour: 'All' | string }
 export interface Costs { qc: number; fwd: number; sec: number }
 export const DAY = 864e5
 export const MATURE_DAYS = 21
@@ -23,19 +23,20 @@ export class Store {
     for (const c of this.D.creatives) this.cById.set(c.id, c)
   }
 
-  inScope(o: Order, f: Filters, opt: { period?: boolean; channel?: boolean; product?: boolean; offset?: number } = {}) {
+  inScope(o: Order, f: Filters, opt: { period?: boolean; channel?: boolean; product?: boolean; colour?: boolean; offset?: number } = {}) {
     const off = opt.offset ?? 0
     const end = this.TODAY - off * DAY, start = end - f.period * DAY
     return (opt.period === false || (o.ts > start && o.ts <= end)) &&
       (opt.channel === false || f.channel === 'All' || o.channel === f.channel) &&
-      (opt.product === false || f.product === 'All' || o.items[0].sku === f.product)
+      (opt.product === false || f.product === 'All' || o.items[0].sku === f.product) &&
+      (opt.colour === false || !f.colour || f.colour === 'All' || o.items[0].colour === f.colour)
   }
   /** Filtering 160k orders is the expensive step, and one render asks for the same
       slice eight or more times. Cache by filter so each distinct slice is built once.
       Callers treat the result as read-only; nothing sorts or mutates it in place. */
   private _scoped = new Map<string, Order[]>()
   scoped(f: Filters, opt?: Parameters<Store['inScope']>[2]) {
-    const k = `${f.period}|${f.channel}|${f.product}|${opt?.period ?? 1}${opt?.channel ?? 1}${opt?.product ?? 1}|${opt?.offset ?? 0}`
+    const k = `${f.period}|${f.channel}|${f.product}|${f.colour ?? 'All'}|${opt?.period ?? 1}${opt?.channel ?? 1}${opt?.product ?? 1}${opt?.colour ?? 1}|${opt?.offset ?? 0}`
     let v = this._scoped.get(k)
     if (!v) {
       v = this.D.orders.filter(o => this.inScope(o, f, opt))
@@ -54,6 +55,15 @@ export class Store {
   retCost(r: Ret, c: Costs) {
     const sec = r.grade === 'C' ? (r.price * c.sec) / 100 : r.grade ? 0 : (r.price * 0.08 * c.sec) / 100
     return { pickup: r.pickupCost, qc: c.qc, fwd: c.fwd, sec, total: r.pickupCost + c.qc + c.fwd + sec }
+  }
+  /** The returns behind a filter, cached like scoped() — three callers ask for this
+      same list on one render. Read-only, like scoped(). */
+  private _retFor = new Map<string, Ret[]>()
+  returnsFor(f: Filters) {
+    const k = `${f.period}|${f.channel}|${f.product}|${f.colour ?? 'All'}`
+    let v = this._retFor.get(k)
+    if (!v) { v = this.returnsOf(this.scoped(f)); if (this._retFor.size > 32) this._retFor.clear(); this._retFor.set(k, v) }
+    return v
   }
   returnsOf(list: Order[]) { const out: Ret[] = []; for (const o of list) { const rs = this.retBy.get(o.id); if (rs) out.push(...rs) } return out }
 
@@ -90,7 +100,7 @@ export class Store {
   }
 
   heat(f: Filters) {
-    const L = this.scoped(f, { channel: false, product: false })
+    const L = this.scoped(f, { channel: false, product: false, colour: false })
     const rows: [Sku, string | null][] = [['COM', 'Black'], ['COM', 'Sage Green'], ['COM', 'Dusty Rose'], ['DAY', null], ['VOY', null], ['SCH', null]]
     const chans: Channel[] = ['Website', 'Amazon', 'Myntra']
     return rows.map(([sk, co]) => ({
@@ -146,7 +156,7 @@ export class Store {
   }
 
   reasons(f: Filters) {
-    const R = this.returnsOf(this.scoped(f))
+    const R = this.returnsFor(f)
     const count = (arr: Ret[], key: (r: Ret) => string) => { const m: Record<string, number> = {}; arr.forEach(r => { const k = key(r); m[k] = (m[k] || 0) + 1 }); return Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ k, v, p: v / (arr.length || 1) })) }
     const web = R.filter(r => r.channel === 'Website')
     const T = R.filter(r => r.cls)
@@ -185,9 +195,12 @@ export class Store {
     })
   }
 
-  latestReturns(f: Filters, n = 40) {
+  /** Newest first. The predicate is applied BEFORE the slice: filtering a pre-cut
+      "newest n" window would search only the freshest returns, which are all at the
+      first pipeline stage, so a stage filter would come back empty. */
+  latestReturns(f: Filters, n = 40, pred?: (r: Ret) => boolean) {
     const ids = new Set(this.scoped(f).map(o => o.id))
-    return this.D.returns.filter(r => ids.has(r.order)).sort((a, b) => b.initiated - a.initiated).slice(0, n)
+    return this.D.returns.filter(r => ids.has(r.order) && (!pred || pred(r))).sort((a, b) => b.initiated - a.initiated).slice(0, n)
   }
 
   pipeline(f: Filters, c: Costs) {
@@ -195,7 +208,7 @@ export class Store {
     const stages = ['Pickup pending', 'Reverse transit', 'QC pending', 'QC complete'] as const
     const age = (r: Ret) => Math.round((this.TODAY - r.initiated) / DAY)
     const buckets = [['0-3', 0, 3], ['4-7', 4, 7], ['8-11', 8, 11], ['12-15', 12, 15], ['16+', 16, 999]] as const
-    const R = this.returnsOf(this.scoped(f))
+    const R = this.returnsFor(f)
     const g = R.filter(r => r.grade)
     const resolved = R.filter(r => r.stage === 'Resolved')
     const cShare = g.length ? g.filter(r => r.grade === 'C').length / g.length : 0.12

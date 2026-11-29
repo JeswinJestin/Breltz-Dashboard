@@ -23,7 +23,7 @@ function Skeleton() {
 export default function App() {
   const [store, setStore] = useState<Store | null>(null)
   const [tab, setTab] = useState<Tab>(readTab)
-  const [filters, setFilters] = useState<Filters>({ period: 90, channel: 'All', product: 'All' })
+  const [filters, setFilters] = useState<Filters>({ period: 90, channel: 'All', product: 'All', colour: 'All' })
   const [costs, setCosts] = useState<Costs>({ qc: 40, fwd: 85, sec: 40 })
   const [order, setOrder] = useState<string | null>(null)
   const [guide, setGuide] = useState(false)

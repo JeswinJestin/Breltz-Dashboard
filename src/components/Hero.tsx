@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bell, BookOpen, ChevronDown, LogOut, Mail, RotateCcw, Search, Settings, TrendingDown, TrendingUp } from 'lucide-react'
+import { Bell, BookOpen, ChevronDown, LogOut, Mail, RotateCcw, Search, Settings, TrendingDown, TrendingUp, X } from 'lucide-react'
 import type { Filters, Period } from '../data/store'
 import { greeting } from '../lib/format'
 
@@ -84,6 +84,9 @@ function ProfileMenu() {
   )
 }
 
+/** Approximate product colours, for the active-colour chip. */
+const SWATCH: Record<string, string> = { Black: '#2b2f36', 'Sage Green': '#9aa87c', 'Dusty Rose': '#c08f86', Navy: '#2f3f5c', Olive: '#6f7540', Red: '#b4453a', Blue: '#3a6ea5' }
+
 const ChevronSel = () => <ChevronDown size={15} strokeWidth={2.2} />
 
 export function Hero({ tab, onTab, filters, setFilters, onSearch, onGuide, alerts, headline }: {
@@ -94,7 +97,7 @@ export function Hero({ tab, onTab, filters, setFilters, onSearch, onGuide, alert
   const [q, setQ] = useState('')
   const tabsRef = useRef<HTMLElement>(null)
   useEffect(() => { tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }, [tab])
-  const dirty = filters.period !== 90 || filters.channel !== 'All' || filters.product !== 'All'
+  const dirty = filters.period !== 90 || filters.channel !== 'All' || filters.product !== 'All' || filters.colour !== 'All'
   const today = new Date('2026-11-26T12:00:00Z').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
   return (
     <header className="hero">
@@ -147,7 +150,12 @@ export function Hero({ tab, onTab, filters, setFilters, onSearch, onGuide, alert
               <option value="All">All bags</option><option value="COM">Commuter 28L</option><option value="DAY">Daypack 20L</option><option value="VOY">Voyager 40L</option><option value="SCH">School Bag</option>
             </select><ChevronSel />
           </label>
-          {dirty && <button className="glass-reset" onClick={() => setFilters({ period: 90, channel: 'All', product: 'All' })}><RotateCcw size={14} />Reset</button>}
+          {filters.colour !== 'All' && (
+            <button className="glass-chip" onClick={() => setFilters({ ...filters, colour: 'All' })} aria-label={`Colour ${filters.colour}. Clear colour filter`}>
+              <i className="sw" style={{ background: SWATCH[filters.colour] ?? '#888' }} />{filters.colour}<X size={13} />
+            </button>
+          )}
+          {dirty && <button className="glass-reset" onClick={() => setFilters({ period: 90, channel: 'All', product: 'All', colour: 'All' })}><RotateCcw size={14} />Reset</button>}
           <form className="search" role="search" onSubmit={e => { e.preventDefault(); if (q.trim()) onSearch(q) }}>
             <input value={q} onChange={e => setQ(e.target.value)} placeholder="Trace an order" aria-label="Trace an order by ID" />
             <button type="submit" aria-label="Trace order"><Search size={17} /></button>
