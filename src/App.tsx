@@ -80,7 +80,7 @@ export default function App() {
               </motion.div>
             </AnimatePresence>
         )}
-        <footer className="src" style={{ marginTop: 24, textAlign: 'center' }}>Breltz Returns Intelligence · pilot prototype by Hawky · synthetic data calibrated to the 26 Nov 2026 discovery call</footer>
+        <footer className="src" style={{ marginTop: 24, textAlign: 'center' }}>Breltz Returns Intelligence · prototype · synthetic data calibrated to the 26 Nov 2026 discovery call</footer>
       </main>
       {store && <Journey store={store} id={order} costs={costs} onClose={() => setOrder(null)} />}
       <Guide open={guide} onClose={() => setGuide(false)} onTry={() => { setGuide(false); if (store) setOrder(store.sampleOrder()) }} />
