@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { getStore } from './data/store'
 import type { Costs, Filters, Store } from './data/store'
@@ -24,6 +24,11 @@ export default function App() {
   const [store, setStore] = useState<Store | null>(null)
   const [tab, setTab] = useState<Tab>(readTab)
   const [filters, setFilters] = useState<Filters>({ period: 90, channel: 'All', product: 'All', colour: 'All' })
+  /** The header reacts to a filter instantly; the charts, which cost a few hundred
+      milliseconds to rebuild, follow on a deferred render that React can interrupt.
+      Without this the whole page re-renders in one blocking chunk, so the header
+      freezes mid-change and reads as a wobble. */
+  const fDeferred = useDeferredValue(filters)
   const [costs, setCosts] = useState<Costs>({ qc: 40, fwd: 85, sec: 40 })
   const [order, setOrder] = useState<string | null>(null)
   const [guide, setGuide] = useState(false)
@@ -58,9 +63,9 @@ export default function App() {
   }
   const headline = useMemo(() => {
     if (!store) return null
-    const ov = store.overview(filters, costs)
+    const ov = store.overview(fDeferred, costs)
     return { rr: ov.rr.rate, rrDelta: ov.rr.rate - ov.pr.rate, margin: 9 }
-  }, [store, filters, costs])
+  }, [store, fDeferred, costs])
   useEffect(() => { if (!actions.length) return; try { window.localStorage.setItem('breltz-actions-v1', JSON.stringify(actions)) } catch { /* storage unavailable */ } }, [actions])
   const alerts = actions.filter(a => a.p === 'High' && a.s !== 'Done').length
 
@@ -71,10 +76,10 @@ export default function App() {
         {!store ? <Skeleton /> : (
                       <AnimatePresence mode="wait">
               <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-                {tab === 'overview' && <Overview store={store} f={filters} costs={costs} go={go} setFilters={setFilters} openOrder={openOrder} />}
-                {tab === 'returns' && <Returns store={store} f={filters} openOrder={openOrder} />}
-                {tab === 'ads' && <Ads store={store} f={filters} costs={costs} />}
-                {tab === 'operations' && <Operations store={store} f={filters} costs={costs} setCosts={setCosts} openOrder={openOrder} />}
+                {tab === 'overview' && <Overview store={store} f={fDeferred} costs={costs} go={go} setFilters={setFilters} openOrder={openOrder} />}
+                {tab === 'returns' && <Returns store={store} f={fDeferred} openOrder={openOrder} />}
+                {tab === 'ads' && <Ads store={store} f={fDeferred} costs={costs} />}
+                {tab === 'operations' && <Operations store={store} f={fDeferred} costs={costs} setCosts={setCosts} openOrder={openOrder} />}
                 {tab === 'actions' && <Actions actions={actions} setActions={setActions} />}
                 {tab === 'data' && <Data store={store} />}
               </motion.div>

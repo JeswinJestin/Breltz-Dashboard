@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Bell, BookOpen, ChevronDown, LogOut, Mail, RotateCcw, Search, Settings, TrendingDown, TrendingUp, X } from 'lucide-react'
 import type { Filters, Period } from '../data/store'
 import { greeting } from '../lib/format'
@@ -10,8 +10,10 @@ export const TABS: { id: Tab; label: string }[] = [
   { id: 'operations', label: 'Operations' }, { id: 'actions', label: 'Actions' }, { id: 'data', label: 'Data' },
 ]
 
-/** Motion-blurred vertical streaks in forest green and lime, drawn once from a fixed seed. */
-function Streaks() {
+/** Motion-blurred vertical streaks in forest green and lime, drawn once from a fixed seed.
+    Memoised: it takes no props and must never re-render, because re-rasterising a
+    260-rect SVG blur on every filter change is what made the header wobble. */
+const Streaks = memo(function Streaks() {
   const rects = useMemo(() => {
     let s = 7
     const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646
@@ -38,7 +40,7 @@ function Streaks() {
       <rect width="1600" height="420" fill="url(#glow)" />
     </svg>
   )
-}
+})
 
 
 /** Who is signed in, plus the settings entry points. Closes on Escape, outside click or blur. */
