@@ -53,6 +53,10 @@ The design decisions are where most of the product thinking sits.
 
 **Cost inputs are sliders, not constants.** Pickup, QC and shipping costs are arguable. Making them adjustable turns "that's not what a return costs us" from an objection into an input, and the assumptions stay visible instead of being buried in a formula.
 
+**A drill-down carries every dimension it was drawn from.** Clicking a heatmap cell moves to Returns filtered by bag, channel *and* colour — the colour is the whole point of splitting Commuter into three rows, so dropping it on the way through would answer a different question from the one that was clicked. The active colour shows as a chip that clears on its own.
+
+**"Latest" stays literally latest.** The newest returns are all at the first pipeline stage, so a recency-ordered table looks like nothing ever progresses. Rather than quietly re-sorting it into something that is no longer "latest", the pipeline mix sits above it — pickup pending through resolved — and doubles as a filter, so the progress is visible and any stage is one click away.
+
 **Every metric has a stated denominator.** Most disagreement in a returns conversation is really a disagreement about what is being divided by what. The Data tab publishes the dictionary inside the product, so a viewer can check a number without reading this file.
 
 ### What I deliberately left out
@@ -115,8 +119,5 @@ Deploys to Vercel with the defaults — framework Vite, output `dist`, no enviro
 
 ## Known limitations
 
-- Clicking a heatmap cell filters by bag and channel, but **not** by colour.
-- Some axis labels crowd on the bubble chart at tablet widths.
-- The latest-returns table skews to "Pickup pending" — genuinely the newest returns, but it reads as though nothing progresses.
 - **No user research was done.** The personas behind the tab design are inferred from the brief, not interviewed. Nothing here is a research finding.
 - Responsive behaviour was verified at seven widths in a browser, never on a physical device.
