@@ -30,7 +30,20 @@ export class Store {
       (opt.channel === false || f.channel === 'All' || o.channel === f.channel) &&
       (opt.product === false || f.product === 'All' || o.items[0].sku === f.product)
   }
-  scoped(f: Filters, opt?: Parameters<Store['inScope']>[2]) { return this.D.orders.filter(o => this.inScope(o, f, opt)) }
+  /** Filtering 160k orders is the expensive step, and one render asks for the same
+      slice eight or more times. Cache by filter so each distinct slice is built once.
+      Callers treat the result as read-only; nothing sorts or mutates it in place. */
+  private _scoped = new Map<string, Order[]>()
+  scoped(f: Filters, opt?: Parameters<Store['inScope']>[2]) {
+    const k = `${f.period}|${f.channel}|${f.product}|${opt?.period ?? 1}${opt?.channel ?? 1}${opt?.product ?? 1}|${opt?.offset ?? 0}`
+    let v = this._scoped.get(k)
+    if (!v) {
+      v = this.D.orders.filter(o => this.inScope(o, f, opt))
+      if (this._scoped.size > 32) this._scoped.clear()
+      this._scoped.set(k, v)
+    }
+    return v
+  }
   mature(o: Order) { return o.ts <= this.TODAY - MATURE_DAYS * DAY }
 
   rate(list: Order[], pred: (o: Order) => boolean = () => true) {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Plus, X } from 'lucide-react'
 import type { Store } from '../data/store'
@@ -11,7 +11,7 @@ export interface Action { id: string; t: string; owner: string; metric: string; 
 
 export function seedActions(store: Store): Action[] {
   const b = (pred: Parameters<Store['baseline']>[0]) => store.baseline(pred)
-  const tickets = store.D.returns.filter(r => r.initiated > store.TODAY - 90 * 864e5)
+  const tickets = useMemo(() => store.D.returns.filter(r => r.initiated > store.TODAY - 90 * 864e5), [store])
   return [
     { id: 'a1', t: 'Overlay → "Fits up to 15.6 inches"', owner: 'Sneha', metric: '16" carousel return rate', base: b(o => o.creative === 'C2'), target: b(o => o.creative === 'C4'), unit: '%', p: 'High', s: 'Proposed' },
     { id: 'a2', t: 'Fix Myntra listing: v2 photos, 28L', owner: 'Marketplace', metric: 'Myntra Commuter returns', base: b(o => o.channel === 'Myntra' && o.items[0].sku === 'COM'), target: b(o => o.channel === 'Amazon' && o.items[0].sku === 'COM') + 0.05, unit: '%', p: 'High', s: 'Proposed' },

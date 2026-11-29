@@ -39,7 +39,7 @@ export default function Overview({ store, f, costs, go, setFilters, openOrder }:
   const spendT = ads.reduce((x, a) => x + a.spend, 0)
   const metaRoas = spendT ? ads.reduce((x, a) => x + a.roas * a.spend, 0) / spendT : 0
   const netRoas = spendT ? ads.reduce((x, a) => x + a.net * a.spend, 0) / spendT : 0
-  const cov = store.coverage(f)
+  const cov = useMemo(() => store.coverage(f), [store, f])
   const matched = cov[0].v + cov[1].v
   const costRows = [
     { k: 'Reverse pickup', v: ov.cost.pickup, c: C.purple }, { k: 'Seconds-sale loss', v: ov.cost.sec, c: C.coral },
