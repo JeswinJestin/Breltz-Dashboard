@@ -8,6 +8,8 @@ import { fdShort, inr, int, monthLabel, pct, pts } from '../lib/format'
 import { Badge, C, Card, ChartTip, CountUp } from '../components/ui'
 import type { Tab } from '../components/Hero'
 
+const STAGES = ['Pickup pending', 'Reverse transit', 'QC pending', 'QC complete', 'Resolved'] as const
+
 const heatBg = (v: number | null) => {
   if (v == null) return { background: '#f5f6f8', color: '#a7adb5' }
   const t = Math.max(0, Math.min(1, (v - 0.05) / 0.45))
@@ -29,7 +31,6 @@ export default function Overview({ store, f, costs, go, setFilters, openOrder }:
   /** Newest first is the truthful order for "latest", but new returns are all at the
       first stage, so the table alone looks like nothing ever moves. The stage mix
       below shows the whole pipeline, and the stage filter reaches the settled ones. */
-  const STAGES = ['Pickup pending', 'Reverse transit', 'QC pending', 'QC complete', 'Resolved'] as const
   const stageMix = useMemo(() => {
     const n: Record<string, number> = {}
     for (const r of store.returnsFor(f)) n[r.stage] = (n[r.stage] ?? 0) + 1   // one pass, not one per stage
